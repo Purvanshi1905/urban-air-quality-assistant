@@ -23,10 +23,10 @@ Scrollable single page: hero with key facts, Why winter air turns bad, How it wo
 Open `index.html`. No build step, no dependencies, works offline apart from live AQI.
 
 ## Live demo
-<GitHub Pages link>
-
+[<GitHub Pages link>
+](https://purvanshi1905.github.io/urban-air-quality-assistant/)
 ## Demo video
-<unlisted YouTube/Drive link>
+[<unlisted YouTube/Drive link>](https://drive.google.com/file/d/1g8cWML05lr2mSchNroKEQ7Si0Q55PDii/view?usp=drive_link)
 
 ## Notes and limits
 Rule-based guidance, not medical advice. Open-Meteo returns the US AQI scale, which is close to but not identical with India's CPCB scale. The cigarette equivalent uses the ~22 µg/m³ PM2.5 per cigarette rule of thumb and is only indicative.
