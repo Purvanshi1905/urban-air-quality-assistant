@@ -1,90 +1,353 @@
-/* UI layer: reads the form, calls AirLogic, renders results, loads live data. */
+/* UI layer: reads the form, calls AirLogic (logic.js), renders results, loads live data. */
 "use strict";
-const {band,pm25,buildPlan,isValidAqi}=AirLogic;
-const $=id=>document.getElementById(id);
-let hourly=null;
+(function () {
+  const L = window.AirLogic;
+  const CHECKLIST_KEY_PREFIX = "aqa-checklist-";
+  const GAUGE_ARC_LENGTH = 251; // length of the semicircle path in the SVG
+  const FETCH_TIMEOUT_MS = 8000;
+  const MIN_CHART_AXIS = 50;
+  const PLAN_SECTIONS = Object.freeze([
+    ["🚶 Going outside", "out"],
+    ["🌱 Low-emission routines", "low"],
+    ["🏠 Indoor air hacks", "home"],
+  ]);
+  const ROOM_TIPS = Object.freeze([
+    ["Run the chimney or exhaust fan while cooking and for 10 minutes after.", "Cook with lids on and avoid deep frying on the worst days.", "Move off wood, coal and cow-dung fuel as soon as possible. Until then, cook outdoors or by an open window with children away.", "Wet-wipe counters and shelves, since cooking dust and soot settle there."],
+    ["Choose the room facing away from the road as the family's clean room.", "Seal door and window gaps with draught strips. Close the door when a purifier or DIY box fan is running.", "Wash bedding weekly and skip incense and mosquito coils.", "Keep a small N95 stock by the door for anyone heading out."],
+    ["Check the cleanest hour before leaving and shift non-urgent trips to it.", "Combine errands, carpool and switch off the engine when waiting.", "Walk or cycle on inner lanes, away from main roads.", "In a car, keep windows shut and use recirculation mode in heavy traffic."],
+    ["Say no to burning leaves, garbage and wood. Offer blankets or a shared community heater instead.", "Report open burning and construction dust to your city helpline.", "Plant trees and keep roadside dust down with water sprinkling in your society.", "Start a building group chat that shares the morning AQI and one tip."],
+  ]);
 
-function setGauge(a){const b=band(a);$("gv").textContent=a;$("gb").textContent=b[1];$("gb").style.background=b[2];
- const arc=$("arc");arc.style.stroke=b[2];arc.style.strokeDashoffset=251*(1-Math.min(a,500)/500);}
+  /** Hourly forecast from the last live lookup. */
+  let forecast = [];
 
-function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
-function list(title,items,cls){const f=document.createDocumentFragment();f.append(el("h3","",title));const u=el("ul",cls);items.forEach(t=>u.append(el("li","",t)));f.append(u);return f;}
+  /** @param {string} id @returns {HTMLElement} the element with that id */
+  const $ = (id) => document.getElementById(id);
 
-function bestWindow(){return hourly?AirLogic.bestWindowIndex(hourly.v):null;}
-const fmt=h=>{const d=new Date(h);return d.toLocaleTimeString([], {hour:"numeric"});};
+  // ---------- small helpers ----------
 
-function render(p,i){
- const r=$("result");r.replaceChildren();r.hidden=false;
- const s=el("section","card");s.style.marginBottom="1rem";
- s.append(el("h2","","Today's snapshot"));
- const st=el("div","stat");
- [[Math.max(0,p.risk)+"/100","Household risk score"],[p.cig.toFixed(1),"Cigarette equivalent of today's air (24 h)"],[p.sens?"Strict":"Standard","Advice level"]].forEach(([a,b])=>{const d=el("div");d.append(el("b","",a),el("span","",b));st.append(d);});
- s.append(st);
- if(hourly){const bi=bestWindow();s.append(el("h3","","Cleanest hours in the next 24 h"));
-  const ch=el("div","chart");const mx=Math.max(...hourly.v,50);
-  hourly.v.forEach((v,k)=>{const b=el("i",k===bi||k===bi+1?"best":"");b.style.height=(v/mx*100)+"%";b.style.background=band(v)[2];b.title=fmt(hourly.t[k])+": AQI "+v;ch.append(b);});
-  s.append(ch);const ax=el("div","axis");ax.append(el("span","",fmt(hourly.t[0])),el("span","",fmt(hourly.t[12])),el("span","",fmt(hourly.t[23])));s.append(ax);
-  s.append(el("p","","Best window for a walk or airing the home: "+fmt(hourly.t[bi])+" to "+fmt(hourly.t[bi+1])+" (outlined bars). Bar colours follow the AQI band."));}
- r.append(s);
+  /**
+   * Create an element with optional class and text. Text is never parsed as HTML.
+   * @param {string} tag
+   * @param {string} [className]
+   * @param {string} [text]
+   * @returns {HTMLElement}
+   */
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
 
- const c=el("section","card");c.style.marginBottom="1rem";
- c.append(el("h2","","Today's checklist"));
- const bar=el("div","bar");const fill=el("b");bar.append(fill);const cnt=el("p","ui","");c.append(bar,cnt);
- const key="aqa-"+new Date().toDateString();let saved=[];try{saved=JSON.parse(localStorage.getItem(key)||"[]");}catch(e){}
- const u=el("ul","todo");
- p.todo.forEach((t,k)=>{const li=el("li");const cb=document.createElement("input");cb.type="checkbox";cb.id="t"+k;cb.checked=saved.includes(t);
-  const lb=el("label","",t);lb.htmlFor=cb.id;lb.style.fontWeight="400";li.append(cb,lb);u.append(li);
-  cb.addEventListener("change",upd);});
- function upd(){const done=p.todo.filter((t,k)=>$("t"+k).checked);fill.style.width=(done.length/p.todo.length*100)+"%";
-  cnt.textContent=done.length+" of "+p.todo.length+" done"+(done.length===p.todo.length?". Well done, your family breathed easier today.":"");
-  try{localStorage.setItem(key,JSON.stringify(done));}catch(e){}}
- c.append(u);r.append(c);upd();
+  /** @param {string} message text for the live status line */
+  function say(message) {
+    $("status").textContent = message;
+  }
 
- const d=el("section","card");
- d.append(list("🚶 Going outside",p.out),list("🌱 Low-emission routines",p.low),list("🏠 Indoor air hacks",p.home));
- const w=el("div","warn");w.append(list("See a doctor if you notice",p.warn));d.append(w);
- const act=el("div","row noprint");act.style.marginTop="1rem";
- const sh=el("button","","Share on WhatsApp"),pr=el("button","","Print plan");
- const band_=band(i.aqi)[1];
- sh.type=pr.type="button";
- sh.onclick=()=>{const msg="Air today: AQI "+i.aqi+" ("+band_+"). "+p.out[0]+" Keep windows closed at peak hours, wear N95 outdoors, no burning. Plan: urban air quality assistant.";window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank","noopener");};
- pr.onclick=()=>window.print();
- act.append(sh,pr);d.append(act);r.append(d);
- r.scrollIntoView({behavior:"smooth",block:"nearest"});
-}
+  /** @param {string} iso ISO time string @returns {string} e.g. "3 PM" */
+  function formatHour(iso) {
+    return new Date(iso).toLocaleTimeString([], { hour: "numeric" });
+  }
 
-$("aqi").addEventListener("input",e=>{const a=Number(e.target.value);if(a>=0&&a<=500&&e.target.value!=="")setGauge(a);});
+  /** @param {string} title @param {string[]} items @returns {DocumentFragment} a heading plus bullet list */
+  function listSection(title, items) {
+    const fragment = document.createDocumentFragment();
+    const list = el("ul");
+    items.forEach((text) => list.append(el("li", "", text)));
+    fragment.append(el("h4", "", title), list);
+    return fragment;
+  }
 
-$("form").addEventListener("submit",e=>{e.preventDefault();
- const aqi=Number($("aqi").value);if(!isValidAqi(aqi))return;
- const i={aqi,who:[...document.querySelectorAll('input[name=who]:checked')].map(c=>c.value),commute:$("commute").value,cooking:$("cooking").value,heat:$("heat").value,purifier:$("purifier").checked,busy:$("busy").checked};
- setGauge(aqi);render(buildPlan(i),i);});
+  // ---------- gauge ----------
 
-async function loadAir(lat,lon,label){
- const st=$("status");st.textContent="Loading live air quality…";
- try{const r=await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude="+lat+"&longitude="+lon+"&current=us_aqi&hourly=us_aqi&forecast_days=2&timezone=auto");
-  if(!r.ok)throw 0;const d=await r.json();const cur=Math.round(d.current.us_aqi);
-  const now=d.current.time;let k=d.hourly.time.findIndex(t=>t>=now);if(k<0)k=0;
-  hourly={t:d.hourly.time.slice(k,k+24),v:d.hourly.us_aqi.slice(k,k+24).map(x=>Math.round(x||0))};
-  $("aqi").value=cur;setGauge(cur);
-  st.textContent="Live US AQI for "+label+" loaded. Edit it if your local monitor differs.";
- }catch(e){hourly=null;st.textContent="Could not load live data. Type the AQI manually.";}}
+  /** @param {number} aqi value to show on the gauge and badge */
+  function renderGauge(aqi) {
+    const band = L.getBand(aqi);
+    $("gv").textContent = String(aqi);
+    $("gb").textContent = band.label;
+    $("gb").setAttribute("data-band", band.id);
+    $("arc").setAttribute("data-band", band.id);
+    $("arc").style.strokeDashoffset = String(GAUGE_ARC_LENGTH * (1 - aqi / L.MAX_AQI));
+  }
 
-$("cityBtn").onclick=async()=>{const q=$("city").value.trim();const st=$("status");if(!q){st.textContent="Type a city name first.";return;}
- try{const g=await(await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name="+encodeURIComponent(q))).json();
-  if(!g.results)throw 0;const x=g.results[0];loadAir(x.latitude,x.longitude,x.name);}catch(e){st.textContent="City not found. Check the spelling or type the AQI.";}};
-$("geo").onclick=()=>{const st=$("status");if(!navigator.geolocation){st.textContent="Location is not available. Search your city instead.";return;}
- st.textContent="Finding your location…";
- navigator.geolocation.getCurrentPosition(p=>loadAir(p.coords.latitude,p.coords.longitude,"your location"),()=>{st.textContent="Location blocked. Search your city instead.";});};
+  // ---------- results ----------
 
+  /** @param {HTMLElement} parent card to add the forecast chart to */
+  function renderForecast(parent) {
+    const summary = L.forecastSummary(forecast);
+    if (!summary) return;
+    const start = formatHour(forecast[summary.startIndex].time);
+    const end = formatHour(forecast[summary.startIndex + 1].time);
+    const axisMax = Math.max(summary.peakAqi, MIN_CHART_AXIS);
 
-const ROOMS=[
- ["Run the chimney or exhaust fan while cooking and for 10 minutes after.","Cook with lids on and avoid deep frying on the worst days.","Move off wood, coal and cow-dung fuel as soon as possible. Until then, cook outdoors or by an open window with children away.","Wet-wipe counters and shelves, since cooking dust and soot settle there."],
- ["Choose the room facing away from the road as the family's clean room.","Seal door and window gaps with draught strips. Close the door when a purifier or DIY box fan is running.","Wash bedding weekly and skip incense and mosquito coils.","Keep a small N95 stock by the door for anyone heading out."],
- ["Check the cleanest hour before leaving and shift non-urgent trips to it.","Combine errands, carpool and switch off the engine when waiting.","Walk or cycle on inner lanes, away from main roads.","In a car, keep windows shut and use recirculation mode in heavy traffic."],
- ["Say no to burning leaves, garbage and wood. Offer blankets or a shared community heater instead.","Report open burning and construction dust to your city helpline.","Plant trees and keep roadside dust down with water sprinkling in your society.","Start a building group chat that shares the morning AQI and one tip."]];
-const tp=document.getElementById("tabpanel");
-function showTab(i){tp.replaceChildren();const u=document.createElement("ul");ROOMS[i].forEach(t=>{const l=document.createElement("li");l.textContent=t;u.append(l);});tp.append(u);
- document.querySelectorAll(".tabs button").forEach((b,k)=>b.setAttribute("aria-selected",k===i));}
-document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>showTab(+b.dataset.t));
-showTab(0);
+    const chart = el("div", "chart");
+    chart.setAttribute("role", "img");
+    chart.setAttribute("aria-label",
+      `Hourly AQI for the next ${forecast.length} hours. Cleanest window ${start} to ${end}, around AQI ${summary.windowAqi}. Peak AQI ${summary.peakAqi}.`);
+    forecast.forEach((hour, i) => {
+      const inBestWindow = i === summary.startIndex || i === summary.startIndex + 1;
+      const bar = el("i", inBestWindow ? "best" : "");
+      bar.setAttribute("data-band", L.getBand(hour.aqi).id);
+      bar.style.setProperty("--h", String(Math.round((hour.aqi / axisMax) * 100)));
+      bar.title = `${formatHour(hour.time)}: AQI ${hour.aqi}`;
+      chart.append(bar);
+    });
+    const axis = el("div", "axis");
+    axis.setAttribute("aria-hidden", "true");
+    [0, Math.floor(forecast.length / 2), forecast.length - 1].forEach((i) => axis.append(el("span", "", formatHour(forecast[i].time))));
+
+    parent.append(el("h4", "", "Cleanest hours in the next 24 h"), chart, axis,
+      el("p", "", `Best window for a walk or airing the home: ${start} to ${end} (outlined bars).`));
+  }
+
+  /** @param {object} plan from AirLogic.buildPlan @returns {HTMLElement} the snapshot card */
+  function renderSnapshot(plan) {
+    const card = el("section", "card");
+    card.append(el("h3", "", "Today's snapshot"));
+    const stats = el("div", "stat");
+    [
+      [`${plan.risk}/100`, "Household risk score"],
+      [plan.cig.toFixed(1), "Cigarette equivalent of today's air (24 h)"],
+      [plan.sens ? "Strict" : "Standard", "Advice level"],
+    ].forEach(([value, label]) => {
+      const box = el("div");
+      box.append(el("b", "", value), el("span", "", label));
+      stats.append(box);
+    });
+    card.append(stats);
+    renderForecast(card);
+    return card;
+  }
+
+  /** @param {string} key storage key @returns {string[]} ticked items saved today */
+  function loadChecklist(key) {
+    try {
+      return L.sanitiseChecklist(JSON.parse(localStorage.getItem(key) || "[]"));
+    } catch {
+      return [];
+    }
+  }
+
+  /** @param {string} key storage key @param {string[]} done ticked items */
+  function saveChecklist(key, done) {
+    try {
+      localStorage.setItem(key, JSON.stringify(done));
+    } catch {
+      // Private mode or full storage: ticks last for this visit only.
+    }
+  }
+
+  /** @param {object} plan @returns {HTMLElement} the checklist card with saved progress */
+  function renderChecklist(plan) {
+    const key = CHECKLIST_KEY_PREFIX + new Date().toDateString();
+    const saved = loadChecklist(key);
+    const card = el("section", "card");
+    const fill = el("b");
+    const progress = el("div", "bar");
+    progress.append(fill);
+    const count = el("p", "ui");
+    const list = el("ul", "todo");
+    const boxes = plan.todo.map((text, i) => {
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.id = `todo-${i}`;
+      box.checked = saved.includes(text);
+      const label = el("label", "", text);
+      label.htmlFor = box.id;
+      const item = el("li");
+      item.append(box, label);
+      list.append(item);
+      return box;
+    });
+
+    /** Update the bar and text, then save the ticked items. */
+    function update() {
+      const done = plan.todo.filter((text, i) => boxes[i].checked);
+      fill.style.setProperty("--w", String(Math.round((done.length / plan.todo.length) * 100)));
+      count.textContent = `${done.length} of ${plan.todo.length} done`
+        + (done.length === plan.todo.length ? ". Well done, your family breathed easier today." : "");
+      saveChecklist(key, done);
+    }
+    boxes.forEach((box) => box.addEventListener("change", update));
+    card.append(el("h3", "", "Today's checklist"), progress, count, list);
+    update();
+    return card;
+  }
+
+  /** @param {object} plan @param {number} aqi @returns {HTMLElement} the tips card with share and print buttons */
+  function renderTips(plan, aqi) {
+    const card = el("section", "card");
+    PLAN_SECTIONS.forEach(([title, field]) => card.append(listSection(title, plan[field])));
+    const warning = el("div", "warn");
+    warning.append(listSection("See a doctor if you notice", plan.warn));
+
+    const share = el("button", "", "Share on WhatsApp");
+    const print = el("button", "", "Print plan");
+    share.type = "button";
+    print.type = "button";
+    share.addEventListener("click", () => {
+      const message = `Air today: AQI ${aqi} (${L.getBand(aqi).label}). ${plan.out[0]} Keep windows closed at peak hours, wear N95 outdoors, no burning.`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener");
+    });
+    print.addEventListener("click", () => window.print());
+    const actions = el("div", "row noprint");
+    actions.append(share, print);
+    card.append(warning, actions);
+    return card;
+  }
+
+  /** @param {object} plan @param {number} aqi draw the full result */
+  function renderResult(plan, aqi) {
+    const result = $("result");
+    result.replaceChildren(renderSnapshot(plan), renderChecklist(plan), renderTips(plan, aqi));
+    result.hidden = false;
+    result.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  // ---------- form ----------
+
+  /** @returns {object} the household and home details currently in the form */
+  function readForm() {
+    return {
+      aqi: L.parseAqiInput($("aqi").value).value,
+      who: [...document.querySelectorAll('input[name="who"]:checked')].map((box) => box.value),
+      commute: $("commute").value,
+      cooking: $("cooking").value,
+      heat: $("heat").value,
+      purifier: $("purifier").checked,
+      busy: $("busy").checked,
+    };
+  }
+
+  /** @param {Event} event submit event: validate, then build and show the plan */
+  function onSubmit(event) {
+    event.preventDefault();
+    const input = readForm();
+    if (!L.isValidAqi(input.aqi)) {
+      say("Enter an AQI from 0 to 500.");
+      $("aqi").setAttribute("aria-invalid", "true");
+      return;
+    }
+    renderGauge(input.aqi);
+    renderResult(L.buildPlan(input), input.aqi);
+  }
+
+  /** Keep the gauge and validity state in step with the AQI field. */
+  function onAqiInput() {
+    const { status, value } = L.parseAqiInput($("aqi").value);
+    $("aqi").setAttribute("aria-invalid", String(status === "invalid"));
+    say(status === "invalid" ? "Enter an AQI from 0 to 500." : "");
+    if (status === "valid") renderGauge(value);
+  }
+
+  // ---------- live data ----------
+
+  /** @param {string} url @returns {Promise<any>} parsed JSON, failing after a timeout */
+  async function fetchJson(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return await response.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** @param {number} lat @param {number} lon @param {string} label place name for the message */
+  async function loadLiveAir(lat, lon, label) {
+    const url = L.buildAirUrl(lat, lon);
+    if (!url) { say("Could not read that location."); return; }
+    say("Fetching live air quality…");
+    try {
+      const data = L.parseAirData(await fetchJson(url));
+      if (!data) throw new Error("No AQI in response");
+      forecast = data.hours;
+      $("aqi").value = String(data.aqi);
+      $("aqi").setAttribute("aria-invalid", "false");
+      renderGauge(data.aqi);
+      say(`Live US AQI for ${label} loaded. It may differ from Indian CPCB readings, so edit it if needed.`);
+    } catch {
+      forecast = [];
+      say("Could not fetch live data. Please type the AQI manually.");
+    }
+  }
+
+  /** Look up the typed city, then load its air quality. */
+  async function searchCity() {
+    const url = L.buildGeoUrl($("city").value);
+    if (!url) { say("Enter a city first."); return; }
+    say("Searching…");
+    try {
+      const data = await fetchJson(url);
+      const place = data.results && data.results[0];
+      if (!place) { say("City not found. Check the spelling or type the AQI."); return; }
+      await loadLiveAir(place.latitude, place.longitude, place.name);
+    } catch {
+      say("Could not reach the air quality service. Please type the AQI manually.");
+    }
+  }
+
+  /** Use the browser's location to load air quality. */
+  function useLocation() {
+    if (!navigator.geolocation) { say("Location is not available. Search your city instead."); return; }
+    say("Finding your location…");
+    navigator.geolocation.getCurrentPosition(
+      (position) => loadLiveAir(position.coords.latitude, position.coords.longitude, "your location"),
+      () => say("Location was blocked. Search your city instead."),
+      { timeout: FETCH_TIMEOUT_MS }
+    );
+  }
+
+  // ---------- room tabs ----------
+
+  /** @param {number} index room @returns {HTMLElement} the tip list for that room */
+  function roomList(index) {
+    const list = el("ul");
+    ROOM_TIPS[index].forEach((tip) => list.append(el("li", "", tip)));
+    return list;
+  }
+
+  /** Make the room tabs work with mouse and keyboard (arrow keys, Home, End). */
+  function setupTabs() {
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const panel = $("tabpanel");
+
+    /** @param {number} index tab to show @param {boolean} focus move focus to it */
+    function select(index, focus) {
+      tabs.forEach((tab, i) => {
+        tab.setAttribute("aria-selected", String(i === index));
+        tab.tabIndex = i === index ? 0 : -1;
+      });
+      panel.setAttribute("aria-labelledby", tabs[index].id);
+      panel.replaceChildren(roomList(index));
+      if (focus) tabs[index].focus();
+    }
+
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => select(i, false));
+      tab.addEventListener("keydown", (event) => {
+        const next = L.nextTabIndex(event.key, i, tabs.length);
+        if (next === null) return;
+        event.preventDefault();
+        select(next, true);
+      });
+    });
+    select(0, false);
+  }
+
+  // ---------- start-up ----------
+
+  /** Start the app. */
+  function init() {
+    $("form").addEventListener("submit", onSubmit);
+    $("aqi").addEventListener("input", onAqiInput);
+    $("cityBtn").addEventListener("click", searchCity);
+    $("geo").addEventListener("click", useLocation);
+    setupTabs();
+  }
+
+  init();
+})();

@@ -3,13 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1518">
 <meta name="description" content="Urban Air Quality Assistant: low-emission routines and indoor air hacks that help families beat winter smog.">
 <title>Urban Air Quality Assistant – beat winter smog as a family</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<a class="skip" href="#assistant">Skip to the plan</a>
-<nav aria-label="Sections"><b>🌫️ Air Assistant</b><a href="#why">Why winter</a><a href="#how">How it works</a><a href="#assistant">My plan</a><a href="#home">Smog-proof home</a><a href="#aqi">AQI guide</a><a href="#faq">FAQ</a></nav>
+<a class="skip" href="#main">Skip to content</a>
+<nav aria-label="Main sections">
+  <strong class="brand">🌫️ Air Assistant</strong>
+  <a href="#why">Why winter</a><a href="#how">How it works</a><a href="#assistant">My plan</a><a href="#home">Smog-proof home</a><a href="#aqi">AQI guide</a><a href="#faq">FAQ</a><a href="#sources">Sources</a>
+</nav>
 
 <header class="hero">
   <div class="haze" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -25,96 +29,129 @@
   </div>
 </header>
 
-<section class="s" id="why"><div class="wrap">
-  <h2>Why winter air turns bad</h2>
-  <p class="lead">It is not only more pollution. Winter weather traps what we already make, right at breathing height, for days.</p>
-  <div class="cols">
-    <div class="card"><h3>🌡️ Cold air lid</h3><p>On cold, still nights the ground cools faster than the air above. That warm layer on top acts like a lid (a temperature inversion), so smoke and exhaust cannot rise and escape.</p></div>
-    <div class="card"><h3>🔥 More burning</h3><p>Cold weather means bonfires, wood and coal for warmth, and crop and waste burning nearby. Each adds fine PM2.5 particles that reach deep into lungs.</p></div>
-    <div class="card"><h3>🍃 Little wind</h3><p>Weak winter winds and fog mean pollution does not get swept away. Mornings and evenings are usually the worst, when the air is coldest and traffic peaks.</p></div>
-  </div>
-</div></section>
-
-<section class="s alt" id="how"><div class="wrap">
-  <h2>How the assistant works</h2>
-  <p class="lead">No sign-up and no data stored on any server. Everything runs in your browser.</p>
-  <div class="step"><em>1</em><div><h3>Read today's air</h3><p>Use your location or type a city. It pulls the live AQI and the next 24 hours of forecast, or you can type the AQI from your own app.</p></div></div>
-  <div class="step"><em>2</em><div><h3>Describe your home</h3><p>Tick children, elderly, asthma or pregnancy. Choose how you commute, cook and heat your home, and whether you own a purifier. Households with sensitive members get stricter advice.</p></div></div>
-  <div class="step" style="border:0"><em>3</em><div><h3>Follow today's plan</h3><p>You get a risk score, the cleanest hours to go out, a checklist you can tick off, and tips split into going outside, low-emission routines and indoor air hacks. Share it on WhatsApp or print it.</p></div></div>
-</div></section>
-
-<section class="s" id="assistant"><div class="wrap">
-  <h2>Your family's air plan</h2>
-  <p class="lead">Fill this in once. Come back each morning, because the plan changes with the air.</p>
-  <div class="grid">
-  <div class="card noprint">
-    <form id="form">
-      <div class="row"><button type="button" id="geo">📍 Use my location</button><button type="button" id="cityBtn">Search city</button></div>
-      <label class="f" for="city">City</label>
-      <input id="city" type="text" placeholder="e.g. Aligarh, Delhi, Lucknow">
-      <label class="f" for="aqi">Current AQI (0–500)</label>
-      <input id="aqi" type="number" min="0" max="500" required placeholder="Auto-filled, or type it">
-      <p id="status" role="status" aria-live="polite"></p>
-      <fieldset><legend>Who needs extra care?</legend>
-        <label class="c"><input type="checkbox" name="who" value="children"> Children under 12</label>
-        <label class="c"><input type="checkbox" name="who" value="elderly"> Elderly (60+)</label>
-        <label class="c"><input type="checkbox" name="who" value="asthma"> Asthma, heart or lung condition</label>
-        <label class="c"><input type="checkbox" name="who" value="pregnant"> Pregnant member</label>
-      </fieldset>
-      <div class="row">
-        <div><label class="f" for="commute">Commute</label><select id="commute"><option value="walk">Walk / cycle</option><option value="bike">Two-wheeler</option><option value="car">Car</option><option value="transit">Bus / metro</option></select></div>
-        <div><label class="f" for="cooking">Cooking fuel</label><select id="cooking"><option value="lpg">LPG / PNG</option><option value="induction">Induction</option><option value="biomass">Wood / coal / cow-dung</option></select></div>
-      </div>
-      <label class="f" for="heat">Winter heating</label>
-      <select id="heat"><option value="layers">Layers and blankets</option><option value="electric">Electric heater</option><option value="burn">Burning wood / coal / waste</option></select>
-      <label class="c" style="margin-top:.7rem"><input type="checkbox" id="purifier"> I have an air purifier</label>
-      <label class="c"><input type="checkbox" id="busy"> Home is near a busy road</label>
-      <button class="p" type="submit">Build today's plan</button>
-    </form>
-  </div>
-  <div id="out">
-    <div class="card gauge" aria-live="polite">
-      <svg viewBox="0 0 200 115" role="img" aria-label="AQI gauge"><path d="M20 100A80 80 0 0 1 180 100" fill="none" stroke="var(--line)" stroke-width="16" stroke-linecap="round"/><path id="arc" d="M20 100A80 80 0 0 1 180 100" fill="none" stroke="#2f9e44" stroke-width="16" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="251" style="transition:stroke-dashoffset .8s,stroke .8s"/></svg>
-      <div class="big" id="gv">–</div><span class="pill" id="gb" style="background:#64748b">Enter your AQI</span>
+<main id="main" tabindex="-1">
+  <section class="s" id="why" aria-labelledby="why-title"><div class="wrap">
+    <h2 id="why-title">Why winter air turns bad</h2>
+    <p class="lead">It is not only more pollution. Winter weather traps what we already make, right at breathing height, for days.</p>
+    <div class="cols">
+      <div class="card"><h3>🌡️ Cold air lid</h3><p>On cold, still nights the ground cools faster than the air above. That warm layer on top acts like a lid (a temperature inversion), so smoke and exhaust cannot rise and escape.</p></div>
+      <div class="card"><h3>🔥 More burning</h3><p>Cold weather means bonfires, wood and coal for warmth, and crop and waste burning nearby. Each adds fine PM2.5 particles that reach deep into lungs.</p></div>
+      <div class="card"><h3>🍃 Little wind</h3><p>Weak winter winds and fog mean pollution does not get swept away. Mornings and evenings are usually the worst, when the air is coldest and traffic peaks.</p></div>
     </div>
-    <div id="result" hidden></div>
-  </div>
-  </div>
-</div></section>
+  </div></section>
 
-<section class="s alt" id="home"><div class="wrap">
-  <h2>A smog-proof home, room by room</h2>
-  <p class="lead">Small habits where your family spends the most time.</p>
-  <div class="tabs" role="tablist" aria-label="Rooms">
-    <button role="tab" aria-selected="true" data-t="0">Kitchen</button><button role="tab" aria-selected="false" data-t="1">Bedroom</button><button role="tab" aria-selected="false" data-t="2">Commute</button><button role="tab" aria-selected="false" data-t="3">Community</button>
-  </div>
-  <div class="card" id="tabpanel" role="tabpanel" aria-live="polite"></div>
-</div></section>
+  <section class="s alt" id="how" aria-labelledby="how-title"><div class="wrap">
+    <h2 id="how-title">How the assistant works</h2>
+    <p class="lead">No sign-up and no data stored on any server. Everything runs in your browser.</p>
+    <ol class="steps">
+      <li><em>1</em><div><h3>Read today's air</h3><p>Use your location or type a city. It pulls the live AQI and the next 24 hours of forecast, or you can type the AQI from your own app.</p></div></li>
+      <li><em>2</em><div><h3>Describe your home</h3><p>Tick children, elderly, asthma or pregnancy. Choose how you commute, cook and heat your home, and whether you own a purifier. Households with sensitive members get stricter advice.</p></div></li>
+      <li><em>3</em><div><h3>Follow today's plan</h3><p>You get a risk score, the cleanest hours to go out, a checklist you can tick off, and tips split into going outside, low-emission routines and indoor air hacks. Share it on WhatsApp or print it.</p></div></li>
+    </ol>
+  </div></section>
 
-<section class="s" id="aqi"><div class="wrap">
-  <h2>What each AQI band means</h2>
-  <p class="lead">India's CPCB bands, with what a family should do at each level.</p>
-  <div class="card">
-    <div class="band"><i style="background:#2f9e44">0–50</i><p><b>Good</b><br><small>Enjoy outdoor time. Ventilate freely.</small></p></div>
-    <div class="band"><i style="background:#66a80f">51–100</i><p><b>Satisfactory</b><br><small>Fine for most. Very sensitive people may feel mild discomfort.</small></p></div>
-    <div class="band"><i style="background:#e67700">101–200</i><p><b>Moderate</b><br><small>Lung and heart patients, children and elderly should cut long outdoor exertion.</small></p></div>
-    <div class="band"><i style="background:#e8590c">201–300</i><p><b>Poor</b><br><small>Everyone: move workouts indoors, wear N95 outside.</small></p></div>
-    <div class="band"><i style="background:#c2255c">301–400</i><p><b>Very poor</b><br><small>Stay in, run a purifier, avoid peak hours.</small></p></div>
-    <div class="band" style="border:0"><i style="background:#862e9c">401–500</i><p><b>Severe</b><br><small>Health emergency level. Avoid going out, seal and clean one room.</small></p></div>
-  </div>
-</div></section>
+  <section class="s" id="assistant" aria-labelledby="assistant-title"><div class="wrap">
+    <h2 id="assistant-title">Your family's air plan</h2>
+    <p class="lead">Fill this in once. Come back each morning, because the plan changes with the air.</p>
+    <div class="grid">
+      <div class="card noprint">
+        <form id="form">
+          <div class="row">
+            <button type="button" id="geo">📍 Use my location</button>
+            <button type="button" id="cityBtn">Search city</button>
+          </div>
+          <label class="f" for="city">City</label>
+          <input id="city" type="text" autocomplete="off" placeholder="e.g. Aligarh, Delhi, Lucknow">
+          <label class="f" for="aqi">Current AQI (0–500)</label>
+          <input id="aqi" type="number" min="0" max="500" required aria-describedby="status" placeholder="Auto-filled, or type it">
+          <p id="status" role="status" aria-live="polite"></p>
+          <fieldset>
+            <legend>Who needs extra care?</legend>
+            <label class="c"><input type="checkbox" name="who" value="children"> Children under 12</label>
+            <label class="c"><input type="checkbox" name="who" value="elderly"> Elderly (60+)</label>
+            <label class="c"><input type="checkbox" name="who" value="asthma"> Asthma, heart or lung condition</label>
+            <label class="c"><input type="checkbox" name="who" value="pregnant"> Pregnant member</label>
+          </fieldset>
+          <div class="row">
+            <div><label class="f" for="commute">Commute</label>
+              <select id="commute"><option value="walk">Walk / cycle</option><option value="bike">Two-wheeler</option><option value="car">Car</option><option value="transit">Bus / metro</option></select></div>
+            <div><label class="f" for="cooking">Cooking fuel</label>
+              <select id="cooking"><option value="lpg">LPG / PNG</option><option value="induction">Induction</option><option value="biomass">Wood / coal / cow-dung</option></select></div>
+          </div>
+          <label class="f" for="heat">Winter heating</label>
+          <select id="heat"><option value="layers">Layers and blankets</option><option value="electric">Electric heater</option><option value="burn">Burning wood / coal / waste</option></select>
+          <label class="c mt"><input type="checkbox" id="purifier"> I have an air purifier</label>
+          <label class="c"><input type="checkbox" id="busy"> Home is near a busy road</label>
+          <button class="p" type="submit">Build today's plan</button>
+        </form>
+      </div>
+      <div id="out">
+        <div class="card gauge" aria-live="polite">
+          <svg viewBox="0 0 200 115" role="img" aria-label="AQI gauge"><path class="track" d="M20 100A80 80 0 0 1 180 100"/><path id="arc" d="M20 100A80 80 0 0 1 180 100"/></svg>
+          <div class="big" id="gv">–</div>
+          <span class="badge" id="gb">Enter your AQI</span>
+        </div>
+        <div id="result" hidden aria-label="Your plan"></div>
+      </div>
+    </div>
+  </div></section>
 
-<section class="s alt" id="faq"><div class="wrap">
-  <h2>Common questions</h2>
-  <details><summary>Do cloth or surgical masks protect me from smog?</summary><p>Only a little for PM2.5. A well-fitted N95 or FFP2 filters much more, but only if it seals around nose and cheeks.</p></details>
-  <details><summary>Do indoor plants clean the air?</summary><p>Not at a useful scale in a normal home. Good ventilation timing, filters and removing sources work far better.</p></details>
-  <details><summary>Is a purifier worth it?</summary><p>For bedrooms or a child's room on poor days, yes. Pick a HEPA purifier sized for the room, keep doors closed, and replace filters on time. A DIY Corsi-Rosenthal box is a low-cost alternative.</p></details>
-  <details><summary>Should I still exercise in winter?</summary><p>Yes, but pick the cleanest hours from the forecast on moderate days, and move indoors when the AQI is poor or worse.</p></details>
-  <details><summary>Is the plan medical advice?</summary><p>No. It is general guidance. People with heart or lung disease should follow their doctor's action plan.</p></details>
-</div></section>
+  <section class="s alt" id="home" aria-labelledby="home-title"><div class="wrap">
+    <h2 id="home-title">A smog-proof home, room by room</h2>
+    <p class="lead">Low-emission routines and indoor air hacks where your family spends the most time.</p>
+    <div class="tabs" role="tablist" aria-label="Rooms of the home">
+      <button type="button" role="tab" id="tab-0" aria-controls="tabpanel" aria-selected="true">Kitchen</button>
+      <button type="button" role="tab" id="tab-1" aria-controls="tabpanel" aria-selected="false" tabindex="-1">Bedroom</button>
+      <button type="button" role="tab" id="tab-2" aria-controls="tabpanel" aria-selected="false" tabindex="-1">Commute</button>
+      <button type="button" role="tab" id="tab-3" aria-controls="tabpanel" aria-selected="false" tabindex="-1">Community</button>
+    </div>
+    <div class="card" id="tabpanel" role="tabpanel" tabindex="0"></div>
+  </div></section>
 
-<footer><div class="wrap">Urban Air Quality Assistant. General guidance only, not medical advice. Live data from Open-Meteo (US AQI scale, close to but not identical with India's CPCB scale). Cigarette equivalent is a rule of thumb from Berkeley Earth.</div></footer>
+  <section class="s" id="aqi" aria-labelledby="aqi-title"><div class="wrap">
+    <h2 id="aqi-title">What each AQI band means</h2>
+    <p class="lead">India's CPCB bands, with what a family should do at each level.</p>
+    <div class="card scroll-x">
+      <table class="bands">
+        <caption class="sr-only">AQI bands, ranges and family actions</caption>
+        <thead><tr><th scope="col">Band</th><th scope="col">AQI</th><th scope="col">What families should do</th></tr></thead>
+        <tbody>
+          <tr><td><span class="badge" data-band="good">Good</span></td><td>0–50</td><td>Enjoy outdoor time. Ventilate freely.</td></tr>
+          <tr><td><span class="badge" data-band="satisfactory">Satisfactory</span></td><td>51–100</td><td>Fine for most. Very sensitive people may feel mild discomfort.</td></tr>
+          <tr><td><span class="badge" data-band="moderate">Moderate</span></td><td>101–200</td><td>Lung and heart patients, children and elderly should cut long outdoor exertion.</td></tr>
+          <tr><td><span class="badge" data-band="poor">Poor</span></td><td>201–300</td><td>Everyone: move workouts indoors, wear N95 outside.</td></tr>
+          <tr><td><span class="badge" data-band="verypoor">Very poor</span></td><td>301–400</td><td>Stay in, run a purifier, avoid peak hours.</td></tr>
+          <tr><td><span class="badge" data-band="severe">Severe</span></td><td>401–500</td><td>Health emergency level. Avoid going out, seal and clean one room.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div></section>
 
+  <section class="s alt" id="faq" aria-labelledby="faq-title"><div class="wrap">
+    <h2 id="faq-title">Common questions</h2>
+    <details><summary>Do cloth or surgical masks protect me from smog?</summary><p>Only a little for PM2.5. A well-fitted N95 or FFP2 filters much more, but only if it seals around nose and cheeks.</p></details>
+    <details><summary>Do indoor plants clean the air?</summary><p>Not at a useful scale in a normal home. Good ventilation timing, filters and removing sources work far better.</p></details>
+    <details><summary>Is a purifier worth it?</summary><p>For bedrooms or a child's room on poor days, yes. Pick a HEPA purifier sized for the room, keep doors closed, and replace filters on time. A DIY Corsi-Rosenthal box is a low-cost alternative.</p></details>
+    <details><summary>Should I still exercise in winter?</summary><p>Yes, but pick the cleanest hours from the forecast on moderate days, and move indoors when the AQI is poor or worse.</p></details>
+    <details><summary>Is the plan medical advice?</summary><p>No. It is general guidance. People with heart or lung disease should follow their doctor's action plan.</p></details>
+  </div></section>
+
+  <section class="s" id="sources" aria-labelledby="sources-title"><div class="wrap">
+    <h2 id="sources-title">Sources and notes</h2>
+    <ul>
+      <li><b>AQI bands:</b> India's Central Pollution Control Board (CPCB) categories.</li>
+      <li><b>15 µg/m³:</b> the WHO 2021 air quality guideline for 24-hour average PM2.5.</li>
+      <li><b>Cigarette equivalent:</b> Berkeley Earth's rule of thumb that about 22 µg/m³ of PM2.5 over a day is similar to one cigarette. It is indicative only.</li>
+      <li><b>Live data:</b> Open-Meteo air quality and geocoding APIs. They report the US AQI scale, which is close to but not identical with CPCB.</li>
+      <li><b>Corsi-Rosenthal box:</b> a low-cost DIY air cleaner made from a box fan and MERV-13 filters.</li>
+    </ul>
+  </div></section>
+</main>
+
+<footer>
+  <div class="wrap"><p>General guidance only, not medical advice. If symptoms are severe, see a doctor.</p></div>
+</footer>
 <script src="js/logic.js"></script>
 <script src="js/app.js"></script>
-</body></html>
+</body>
+</html>
